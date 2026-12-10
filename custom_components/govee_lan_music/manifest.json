@@ -5,8 +5,8 @@
   "config_flow": true,
   "documentation": "https://github.com/mikefdy/ha-govee-lan-music",
   "integration_type": "device",
-  "iot_class": "assumed_state",
+  "iot_class": "local_push",
   "issue_tracker": "https://github.com/mikefdy/ha-govee-lan-music/issues",
-  "requirements": [],
+  "requirements": ["govee-local-api==3.1.0"],
   "version": "0.1.0"
 }

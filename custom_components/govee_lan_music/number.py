@@ -35,5 +35,5 @@ class MusicSensitivityNumber(GoveeMusicEntity, RestoreNumber):
     async def async_set_native_value(self, value):
         self._device.sensitivity = int(value)
         if self._device.mode != OFF:
-            await self._device.async_apply()
+            await self._device.async_play()
         self.async_write_ha_state()

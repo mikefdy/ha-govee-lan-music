@@ -1,19 +1,28 @@
-from homeassistant.config_entries import SOURCE_USER
+from errno import EADDRINUSE
+from unittest.mock import patch
+
+from govee_local_api import GoveeController
+
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.govee_lan_music.const import DOMAIN
 from custom_components.govee_lan_music.presets import PRESETS
-from custom_components.govee_lan_music.protocol import frame
+from custom_components.govee_lan_music.protocol import message
 
 HOST = "10.0.0.40"
 
 
-async def setup_entry(hass, model="H6022", modes=None):
+def cmds(*payloads):
+    return message(payloads, 0).data["command"]
+
+
+async def setup_entry(hass, model="H6022", modes=None, host=HOST, title="Table Lamp"):
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Table Lamp",
-        data={"host": HOST, "model": model},
+        title=title,
+        data={"host": host, "model": model},
         options={"modes": PRESETS[model]["modes"] if modes is None else modes},
     )
     entry.add_to_hass(hass)
@@ -54,6 +63,43 @@ async def test_user_flow_custom_model_has_no_modes(hass, sent):
     assert result["options"] == {"modes": {}}
 
 
+async def test_user_flow_errors(hass, sent):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Lamp", "host": "10.0.0.99", "model": "H6076"}
+    )
+    assert result["errors"] == {"base": "no_response"}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Lamp", "host": HOST, "model": "H6076"}
+    )
+    assert result["type"] is FlowResultType.MENU
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    assert hass.data[DOMAIN].controller is None
+
+
+async def test_user_flow_port_in_use(hass, sent):
+    async def busy(self, **kwargs):
+        raise OSError(EADDRINUSE, "in use")
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with patch.object(GoveeController, "start", busy):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"name": "Lamp", "host": HOST, "model": "H6076"}
+        )
+    assert result["errors"] == {"base": "port_in_use"}
+
+
+async def test_user_flow_with_govee_light_local_loaded(hass, sent):
+    MockConfigEntry(domain="govee_light_local", state=ConfigEntryState.LOADED).add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Lamp", "host": HOST, "model": "H6076"}
+    )
+    assert result["errors"] == {"base": "port_in_use"}
+    assert sent.starts == []
+
+
 async def test_select_and_sensitivity_send_frames(hass, sent):
     await setup_entry(hass)
 
@@ -61,12 +107,12 @@ async def test_select_and_sensitivity_send_frames(hass, sent):
         "select", "select_option", {"entity_id": "select.table_lamp_music_mode", "option": "Lava lamp"}, blocking=True
     )
     assert sent[0] == (HOST, "turn", {"value": 1})
-    assert sent[1] == (HOST, "ptReal", {"command": [frame("33 05 01 00", 0), frame("33 05 13 05 63", 0)]})
+    assert sent[1] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 05 63")})
 
     await hass.services.async_call(
         "number", "set_value", {"entity_id": "number.table_lamp_music_sensitivity", "value": 10}, blocking=True
     )
-    assert sent[3] == (HOST, "ptReal", {"command": [frame("33 05 01 00", 0), frame("33 05 13 05 0a", 0)]})
+    assert sent[3] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 05 0a")})
 
     await hass.services.async_call(
         "select", "select_option", {"entity_id": "select.table_lamp_music_mode", "option": "Off"}, blocking=True
@@ -127,10 +173,10 @@ async def test_options_sweep_names_values(hass, sent):
         {"frames": "33 05 01 00\n33 05 13 {m} {s}", "start": "02", "end": "03", "sensitivity": 99},
     )
     assert result["step_id"] == "sweep_step"
-    assert sent[-1][2]["command"][1] == frame("33 05 13 02 63", 0)
+    assert sent[-1][2]["command"][1] == cmds("33 05 13 02 63")[0]
 
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Flash", "next": "next"})
-    assert sent[-1][2]["command"][1] == frame("33 05 13 03 63", 0)
+    assert sent[-1][2]["command"][1] == cmds("33 05 13 03 63")[0]
 
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next": "next"})
     assert result["type"] is FlowResultType.MENU
@@ -139,6 +185,7 @@ async def test_options_sweep_names_values(hass, sent):
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"modes": []})
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "save"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
     assert entry.options["modes"] == {"Flash": ["33 05 01 00", "33 05 13 02 {s}"]}
 
 
@@ -148,3 +195,7 @@ async def test_reconfigure_changes_host(hass, sent):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "10.0.0.41"})
     assert result["reason"] == "reconfigure_successful"
     assert entry.data["host"] == "10.0.0.41"
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.lamp.ip == "10.0.0.41"
+    assert hass.data[DOMAIN].controller.get_device_by_ip(HOST) is None

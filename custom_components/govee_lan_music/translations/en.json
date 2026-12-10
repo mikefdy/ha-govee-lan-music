@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add a Govee lamp",
-        "description": "Before you start:\n1. In the Govee app, open the lamp's settings and turn on **LAN Control**.\n2. Give the lamp a fixed IP address on your router.\n\nPick your model to get its music modes ready-made, or type a different model to discover your own afterwards.",
+        "description": "Before you start:\n1. In the Govee app, open the lamp's settings and turn on **LAN Control**.\n2. Give the lamp a fixed IP address on your router.\n3. If you use the **Govee lights local** integration, remove it. This integration replaces it.\n\nPick your model to get its music modes ready-made, or type a different model to discover your own afterwards.",
         "data": {
           "name": "Name",
           "host": "IP address",
@@ -17,7 +17,7 @@
       },
       "blink": {
         "title": "Did the lamp blink?",
-        "description": "Home Assistant just turned {host} off and back on over LAN.\n\nIf nothing happened, check that LAN Control is on in the Govee app and that the address is right.",
+        "description": "Home Assistant found the lamp at {host} and just turned it off and back on.\n\nIf nothing happened, a different lamp may have that address. Check the IP address.",
         "menu_options": {
           "create": "Yes, add the lamp",
           "blink": "Blink again",
@@ -32,7 +32,8 @@
       }
     },
     "error": {
-      "cannot_send": "Couldn't send to that address. Check the IP address."
+      "port_in_use": "Port 4002 is already in use, most likely by the Govee lights local integration. Remove Govee lights local, then try again.",
+      "no_response": "The lamp didn't answer. Check that LAN Control is on in the Govee app and that the IP address is right."
     },
     "abort": {
       "already_configured": "This lamp is already set up.",
@@ -103,12 +104,14 @@
       }
     },
     "error": {
-      "cannot_send": "Couldn't send to the lamp.",
       "invalid_frames": "Each line must be hex bytes, up to 19 bytes, with only `{s}` as a placeholder.",
       "invalid_sweep": "Each line must be hex bytes, up to 19 bytes, and at least one must contain `{m}`.",
       "invalid_range": "Start and end must be hex values from 00 to ff, with start at or below end.",
       "name_required": "Give the mode a name to save it.",
       "name_taken": "That name is already used."
+    },
+    "abort": {
+      "not_loaded": "The lamp isn't connected right now. Wait until it's set up, then open the lab again."
     }
   },
   "selector": {
@@ -124,6 +127,28 @@
     }
   },
   "entity": {
+    "light": {
+      "light": {
+        "state_attributes": {
+          "effect": {
+            "state": {
+              "none": "None",
+              "sunrise": "Sunrise",
+              "sunset": "Sunset",
+              "movie": "Movie",
+              "dating": "Dating",
+              "romantic": "Romantic",
+              "twinkle": "Twinkle",
+              "candlelight": "Candlelight",
+              "snowflake": "Snowflake",
+              "energetic": "Energetic",
+              "breathe": "Breathe",
+              "crossing": "Crossing"
+            }
+          }
+        }
+      }
+    },
     "select": {
       "music_mode": {
         "name": "Music mode"
@@ -133,6 +158,14 @@
       "music_sensitivity": {
         "name": "Music sensitivity"
       }
+    }
+  },
+  "exceptions": {
+    "port_in_use": {
+      "message": "Port 4002 is already in use, most likely by the Govee lights local integration. Remove Govee lights local, then try again."
+    },
+    "no_response": {
+      "message": "The lamp at {host} didn't answer. Check that it's powered and LAN Control is on."
     }
   }
 }

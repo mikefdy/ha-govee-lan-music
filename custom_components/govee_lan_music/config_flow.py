@@ -1,6 +1,6 @@
 import probatio
 
-from homeassistant.config_entries import ConfigFlow, OptionsFlowWithReload
+from homeassistant.config_entries import ConfigEntryState, ConfigFlow, OptionsFlowWithReload
 from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
@@ -17,6 +17,7 @@ from homeassistant.helpers.selector import (
 
 from . import protocol
 from .const import CONF_MODEL, CONF_MODES, DEFAULT_SENSITIVITY, DOMAIN, OFF
+from .hub import PortInUse, get_hub
 from .presets import DEFAULT_SWEEP, PRESETS
 
 CONF_FRAMES = "frames"
@@ -71,6 +72,8 @@ class GoveeLanMusicConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self):
         self._input = {}
+        self._hub = None
+        self._lamp = None
 
     @staticmethod
     @callback
@@ -83,11 +86,14 @@ class GoveeLanMusicConfigFlow(ConfigFlow, domain=DOMAIN):
             self._async_abort_entries_match({CONF_HOST: user_input[CONF_HOST]})
             self._input = user_input
             try:
-                await protocol.blink(self._input[CONF_HOST])
-            except OSError:
-                errors["base"] = "cannot_send"
+                await self._find(user_input[CONF_HOST])
+            except PortInUse:
+                errors["base"] = "port_in_use"
             else:
-                return self._blink_menu()
+                if self._lamp:
+                    await protocol.blink(self._lamp)
+                    return self._blink_menu()
+                errors["base"] = "no_response"
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, self._input),
@@ -95,11 +101,12 @@ class GoveeLanMusicConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_blink(self, user_input=None):
-        await protocol.blink(self._input[CONF_HOST])
+        await protocol.blink(self._lamp)
         return self._blink_menu()
 
     async def async_step_create(self, user_input=None):
         model = self._input[CONF_MODEL]
+        self._lamp = None
         return self.async_create_entry(
             title=self._input[CONF_NAME],
             data={CONF_HOST: self._input[CONF_HOST], CONF_MODEL: model},
@@ -116,6 +123,24 @@ class GoveeLanMusicConfigFlow(ConfigFlow, domain=DOMAIN):
                 probatio.Schema({probatio.Required(CONF_HOST): str}), entry.data
             ),
         )
+
+    async def _find(self, host):
+        if self._hub is None:
+            hub = get_hub(self.hass)
+            await hub.acquire()
+            self._hub = hub
+        if self._lamp:
+            self._hub.forget(self._lamp.ip)
+        self._lamp = await self._hub.find(host)
+        if not self._lamp:
+            self._hub.forget(host)
+
+    @callback
+    def async_remove(self):
+        if self._hub:
+            if self._lamp:
+                self._hub.forget(self._lamp.ip)
+            self._hub.release()
 
     def _blink_menu(self):
         return self.async_show_menu(
@@ -134,10 +159,12 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
         self._end = 0
 
     @property
-    def _host(self):
-        return self.config_entry.data[CONF_HOST]
+    def _lamp(self):
+        return self.config_entry.runtime_data.lamp
 
     async def async_step_init(self, user_input=None):
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
         if self._modes is None:
             self._modes = dict(self.config_entry.options[CONF_MODES])
         return self.async_show_menu(
@@ -158,11 +185,9 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
             self._sensitivity = int(user_input[CONF_SENSITIVITY])
             try:
                 self._frames = parse_frames(user_input[CONF_FRAMES])
-                await protocol.play(self._host, self._frames, self._sensitivity)
+                await protocol.play(self._lamp, self._frames, self._sensitivity)
             except ValueError:
                 errors[CONF_FRAMES] = "invalid_frames"
-            except OSError:
-                errors["base"] = "cannot_send"
             else:
                 return await self.async_step_test_result()
         schema = probatio.Schema(
@@ -262,10 +287,7 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
                 if self._value > self._end:
                     return await self.async_step_init()
         if not errors:
-            try:
-                await protocol.play(self._host, self._frames, self._sensitivity, self._value)
-            except OSError:
-                errors["base"] = "cannot_send"
+            await protocol.play(self._lamp, self._frames, self._sensitivity, self._value)
         return self.async_show_form(
             step_id="sweep_step",
             data_schema=probatio.Schema(

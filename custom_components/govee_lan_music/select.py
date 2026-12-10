@@ -26,10 +26,9 @@ class MusicModeSelect(GoveeMusicEntity, SelectEntity, RestoreEntity):
         return self._device.mode
 
     async def async_added_to_hass(self):
+        await super().async_added_to_hass()
         if (state := await self.async_get_last_state()) and state.state in self.options:
             self._device.mode = state.state
 
     async def async_select_option(self, option):
-        self._device.mode = option
-        await self._device.async_apply()
-        self.async_write_ha_state()
+        await self._device.async_select(option)

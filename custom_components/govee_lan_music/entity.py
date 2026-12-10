@@ -18,3 +18,8 @@ class GoveeMusicEntity(Entity):
             manufacturer="Govee",
             model=entry.data[CONF_MODEL],
         )
+
+    async def async_added_to_hass(self):
+        listeners = self._device.listeners
+        listeners.append(self.async_write_ha_state)
+        self.async_on_remove(lambda: listeners.remove(self.async_write_ha_state))

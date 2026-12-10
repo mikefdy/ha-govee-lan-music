@@ -1,9 +1,9 @@
 import pytest
 
 from custom_components.govee_lan_music.presets import PRESETS
-from custom_components.govee_lan_music.protocol import frame
+from custom_components.govee_lan_music.protocol import frame, message
 
-HOMELAB_FRAMES = {
+KNOWN_FRAMES = {
     ('H6076', 'Mode 1'): ['MwUPBGMAAAAAAAAAAAAAAAAAAF4='],
     ('H6076', 'Mode 2'): ['MwUPAmMAAAAAAAAAAAAAAAAAAFg='],
     ('H6076', 'Mode 3'): ['MwUPB2MAAAAAAAAAAAAAAAAAAF0='],
@@ -21,9 +21,9 @@ HOMELAB_FRAMES = {
 }
 
 
-@pytest.mark.parametrize(("model", "mode"), HOMELAB_FRAMES)
-def test_presets_match_homelab_script(model, mode):
-    assert [frame(p, 99) for p in PRESETS[model]["modes"][mode]] == HOMELAB_FRAMES[model, mode]
+@pytest.mark.parametrize(("model", "mode"), KNOWN_FRAMES)
+def test_presets_match_known_frames(model, mode):
+    assert message(PRESETS[model]["modes"][mode], 99).data["command"] == KNOWN_FRAMES[model, mode]
 
 
 def test_every_preset_frame_fits():
