@@ -60,8 +60,8 @@
           "sensitivity": "Sensitivity"
         },
         "data_description": {
-          "frames": "One frame per line, as hex bytes, up to 19 bytes each. The checksum is added for you. `{s}` is replaced by the sensitivity. Example: `33 05 0f 04 {s}`.",
-          "sensitivity": "0 to 99, sent as one byte (`00` to `63`) wherever `{s}` appears."
+          "frames": "One frame per line, as hex bytes, up to 19 bytes each. The checksum is added for you. `'{s}'` is replaced by the sensitivity. Example: `33 05 0f 04 '{s}'`.",
+          "sensitivity": "0 to 99, sent as one byte (`00` to `63`) wherever `'{s}'` appears."
         }
       },
       "test_result": {
@@ -74,7 +74,7 @@
       },
       "sweep": {
         "title": "Discover modes",
-        "description": "Sends the frames once for each value from start to end, replacing `{m}` with that value. You watch the lamp and name the values that do something.\n\nThe defaults are the music command family for this model. Play some music near the lamp before you start.",
+        "description": "Sends the frames once for each value from start to end, replacing `'{m}'` with that value. You watch the lamp and name the values that do something.\n\nThe defaults are the music command family for this model. Play some music near the lamp before you start.",
         "data": {
           "frames": "Frames",
           "start": "Start (hex)",
@@ -82,7 +82,7 @@
           "sensitivity": "Sensitivity"
         },
         "data_description": {
-          "frames": "One frame per line, up to 19 bytes each. At least one frame must contain `{m}`.",
+          "frames": "One frame per line, up to 19 bytes each. At least one frame must contain `'{m}'`.",
           "start": "First value, for example `00`.",
           "end": "Last value, up to `ff`."
         }
@@ -104,8 +104,8 @@
       }
     },
     "error": {
-      "invalid_frames": "Each line must be hex bytes, up to 19 bytes, with only `{s}` as a placeholder.",
-      "invalid_sweep": "Each line must be hex bytes, up to 19 bytes, and at least one must contain `{m}`.",
+      "invalid_frames": "Each line must be hex bytes, up to 19 bytes, with only `'{s}'` as a placeholder.",
+      "invalid_sweep": "Each line must be hex bytes, up to 19 bytes, and at least one must contain `'{m}'`.",
       "invalid_range": "Start and end must be hex values from 00 to ff, with start at or below end.",
       "name_required": "Give the mode a name to save it.",
       "name_taken": "That name is already used."
