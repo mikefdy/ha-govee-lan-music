@@ -24,6 +24,7 @@ CONF_FRAMES = "frames"
 CONF_SENSITIVITY = "sensitivity"
 CONF_START = "start"
 CONF_END = "end"
+CONF_VALUE = "value"
 CONF_NEXT = "next"
 
 USER_SCHEMA = probatio.Schema(
@@ -44,6 +45,9 @@ FRAMES = TextSelector(TextSelectorConfig(multiline=True))
 SENSITIVITY = NumberSelector(
     NumberSelectorConfig(min=0, max=99, step=1, mode=NumberSelectorMode.SLIDER)
 )
+VALUE = SelectSelector(
+    SelectSelectorConfig(options=[f"{v:02x}" for v in range(0x100)], mode=SelectSelectorMode.DROPDOWN)
+)
 
 
 def next_selector(options):
@@ -56,7 +60,7 @@ def parse_frames(text, sweep=False):
     frames = [line.strip() for line in text.splitlines() if line.strip()]
     if not frames:
         raise ValueError("no frames")
-    if sweep != any("{m}" in f for f in frames):
+    if sweep and not any("{m}" in f for f in frames):
         raise ValueError("{m} placeholder")
     for f in frames:
         protocol.frame(f, 0, 0)
@@ -183,9 +187,10 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
         errors = {}
         if user_input is not None:
             self._sensitivity = int(user_input[CONF_SENSITIVITY])
+            self._value = int(user_input[CONF_VALUE], 16)
             try:
                 self._frames = parse_frames(user_input[CONF_FRAMES])
-                await protocol.play(self._lamp, self._frames, self._sensitivity)
+                await protocol.play(self._lamp, self._frames, self._sensitivity, self._value)
             except ValueError:
                 errors[CONF_FRAMES] = "invalid_frames"
             else:
@@ -193,6 +198,7 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
         schema = probatio.Schema(
             {
                 probatio.Required(CONF_FRAMES): FRAMES,
+                probatio.Required(CONF_VALUE): VALUE,
                 probatio.Required(CONF_SENSITIVITY): SENSITIVITY,
             }
         )
@@ -201,7 +207,11 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
             data_schema=self.add_suggested_values_to_schema(
                 schema,
                 user_input
-                or {CONF_FRAMES: "\n".join(self._frames or self._example()), CONF_SENSITIVITY: self._sensitivity},
+                or {
+                    CONF_FRAMES: "\n".join(self._frames or self._sweep_default()),
+                    CONF_VALUE: f"{self._value:02x}",
+                    CONF_SENSITIVITY: self._sensitivity,
+                },
             ),
             errors=errors,
         )
@@ -211,13 +221,15 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             name = user_input.get(CONF_NAME, "").strip()
             if user_input[CONF_NEXT] == "edit":
+                if any("{m}" in f for f in self._frames):
+                    self._value = min(self._value + 1, 0xFF)
                 return await self.async_step_test()
             if user_input[CONF_NEXT] == "menu":
                 return await self.async_step_init()
             if error := self._name_error(name):
                 errors[CONF_NAME] = error
             else:
-                self._modes[name] = self._frames
+                self._modes[name] = self._rendered()
                 return await self.async_step_init()
         return self.async_show_form(
             step_id="test_result",
@@ -227,7 +239,9 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
                     probatio.Required(CONF_NEXT, default="save"): next_selector(["save", "edit", "menu"]),
                 }
             ),
-            description_placeholders={"frames": code_list(self._frames)},
+            description_placeholders={
+                "frames": code_list([protocol.render(f, self._sensitivity, self._value) for f in self._frames])
+            },
             errors=errors,
         )
 
@@ -279,7 +293,7 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
                 errors[CONF_NAME] = error
             else:
                 if name:
-                    self._modes[name] = [f.replace("{m}", f"{self._value:02x}") for f in self._frames]
+                    self._modes[name] = self._rendered()
                 if user_input[CONF_NEXT] == "stop":
                     return await self.async_step_init()
                 if user_input[CONF_NEXT] == "next":
@@ -326,8 +340,8 @@ class GoveeLanMusicOptionsFlow(OptionsFlowWithReload):
             },
         )
 
-    def _example(self):
-        return [f.replace("{m}", "04") for f in self._sweep_default()]
+    def _rendered(self):
+        return [f.replace("{m}", f"{self._value:02x}") for f in self._frames]
 
     def _sweep_default(self):
         return PRESETS.get(self.config_entry.data[CONF_MODEL], {}).get("sweep", DEFAULT_SWEEP)

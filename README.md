@@ -90,17 +90,19 @@ Open it with **Settings → Devices & services → Govee LAN Music → (your lam
 
 ### Test a code
 
-Use this when you already have a code, for example from a capture (see [Finding codes](#finding-codes-for-a-new-lamp)) or from someone else.
+Use this to try values one at a time, or to send a code you already have, for example from a capture (see [Finding codes](#finding-codes-for-a-new-lamp)) or from someone else.
 
-1. **Test a code.** Enter one frame per line, as hex bytes:
+1. **Test a code.** The frames are filled in with the music command family for your model, one frame per line, as hex bytes:
    ```
-   33 05 0f 04 {s}
+   33 05 01 00
+   33 05 13 {m} {s}
    ```
-   - Each frame is up to 19 bytes. The integration pads it and adds the checksum byte.
+   - Pick a **Value** from the dropdown, `00`–`ff`. It goes wherever `{m}` appears. No need to know the order: start anywhere.
    - `{s}` is replaced by the sensitivity, `00`–`63` (0–99).
-   - Some modes need several frames. The H6076's colour modes use three: two `a3` colour frames, then the `33 05 0f` mode frame.
+   - Each frame is up to 19 bytes. The integration pads it and adds the checksum byte.
+   - To send a fixed code, paste it without `{m}`. Some modes need several frames. The H6076's colour modes use three: two `a3` colour frames, then the `33 05 0f` mode frame.
 2. Play some music and press **Submit**. The lamp turns on and gets the frames.
-3. **Did it work?** Choose *Save this mode* and give it a name. *Change the frames and try again* reopens the form with your frames filled in. *Back to the menu without saving* discards them.
+3. **Did it work?** Choose *Save this mode* and give it a name. *Try the next value or change the frames* takes you back with the next value already picked, so pressing Submit again steps through them. *Back to the menu without saving* discards them.
 
 ### Discover modes
 

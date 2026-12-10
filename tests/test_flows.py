@@ -134,12 +134,12 @@ async def test_options_test_code_and_save(hass, sent):
 
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "test"})
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"frames": "zz", "sensitivity": 99}
+        result["flow_id"], {"frames": "zz", "value": "00", "sensitivity": 99}
     )
     assert result["errors"] == {"frames": "invalid_frames"}
 
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"frames": "33 05 01 00\n33 05 13 02 {s}", "sensitivity": 99}
+        result["flow_id"], {"frames": "33 05 01 00\n33 05 13 02 {s}", "value": "00", "sensitivity": 99}
     )
     assert result["step_id"] == "test_result"
     assert sent[-1][1] == "ptReal"
@@ -156,6 +156,35 @@ async def test_options_test_code_and_save(hass, sent):
 
     assert entry.options["modes"] == {"Red": ["33 05 01 00", "33 05 13 02 {s}"]}
     assert hass.states.get("select.table_lamp_music_mode").attributes["options"] == ["Off", "Red"]
+
+
+async def test_options_test_steps_through_values(hass, sent):
+    entry = await setup_entry(hass, modes={})
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "test"})
+    suggested = {k.schema: k.description["suggested_value"] for k in result["data_schema"].schema}
+    assert suggested["frames"] == "33 05 01 00\n33 05 13 {m} {s}"
+    assert suggested["value"] == "00"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"frames": suggested["frames"], "value": "03", "sensitivity": 99}
+    )
+    assert sent[-1] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 03 63")})
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next": "edit"})
+    suggested = {k.schema: k.description["suggested_value"] for k in result["data_schema"].schema}
+    assert suggested["value"] == "04"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"frames": suggested["frames"], "value": "04", "sensitivity": 99}
+    )
+    assert sent[-1] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 04 63")})
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Glow", "next": "save"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done()
+    assert entry.options["modes"] == {"Glow": ["33 05 01 00", "33 05 13 04 {s}"]}
 
 
 async def test_options_sweep_names_values(hass, sent):

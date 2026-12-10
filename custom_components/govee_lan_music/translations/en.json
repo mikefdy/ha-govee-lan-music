@@ -54,13 +54,15 @@
       },
       "test": {
         "title": "Test a code",
-        "description": "Turn some music on near the lamp, then send. The lamp is switched on first.",
+        "description": "Turn some music on near the lamp, pick a value and send. The lamp is switched on first.\n\nThe frames are filled in with the music command family for this model. After each try you can come back here with the next value already picked, or jump to any other value.",
         "data": {
           "frames": "Frames",
+          "value": "Value",
           "sensitivity": "Sensitivity"
         },
         "data_description": {
-          "frames": "One frame per line, as hex bytes, up to 19 bytes each. The checksum is added for you. `'{s}'` is replaced by the sensitivity. Example: `33 05 0f 04 '{s}'`.",
+          "frames": "One frame per line, as hex bytes, up to 19 bytes each. The checksum is added for you. `'{m}'` is replaced by the value and `'{s}'` by the sensitivity. Example: `33 05 0f '{m}' '{s}'`.",
+          "value": "Sent wherever `'{m}'` appears. Ignored if the frames have no `'{m}'`.",
           "sensitivity": "0 to 99, sent as one byte (`00` to `63`) wherever `'{s}'` appears."
         }
       },
@@ -104,7 +106,7 @@
       }
     },
     "error": {
-      "invalid_frames": "Each line must be hex bytes, up to 19 bytes, with only `'{s}'` as a placeholder.",
+      "invalid_frames": "Each line must be hex bytes, up to 19 bytes, with only `'{m}'` and `'{s}'` as placeholders.",
       "invalid_sweep": "Each line must be hex bytes, up to 19 bytes, and at least one must contain `'{m}'`.",
       "invalid_range": "Start and end must be hex values from 00 to ff, with start at or below end.",
       "name_required": "Give the mode a name to save it.",
@@ -118,7 +120,7 @@
     "next": {
       "options": {
         "save": "Save this mode",
-        "edit": "Change the frames and try again",
+        "edit": "Try the next value or change the frames",
         "menu": "Back to the menu without saving",
         "next": "Next value",
         "repeat": "Send this value again",
