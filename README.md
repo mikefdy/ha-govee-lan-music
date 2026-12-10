@@ -14,6 +14,8 @@ Each lamp gets:
 | `select.<lamp>_music_mode` | `Off` plus every saved music mode. Picking a mode turns the lamp on and starts it. `Off` puts back the colour and brightness from before the mode started. |
 | `number.<lamp>_music_sensitivity` | Microphone sensitivity, 0–99. Changing it resends the active mode. |
 
+<img src="docs/screenshots/device.png" alt="A lamp's device page with the light, music mode and sensitivity controls" width="800">
+
 ## Supported lamps
 
 These lamps come with ready-made modes:
@@ -52,19 +54,33 @@ Requires Home Assistant 2026.10 or newer. Home Assistant installs the one depend
 [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=govee_lan_music)
 
 1. **Settings → Devices & services → Add integration → Govee LAN Music.**
+
+   <img src="docs/screenshots/add-integration.png" alt="Govee LAN Music in the add integration list" width="500">
+
 2. Fill in:
    - **Name**: for example `Floor Lamp`. Entity IDs come from this name (`light.floor_lamp`, `select.floor_lamp_music_mode`).
    - **IP address**: the lamp's reserved address.
    - **Model**: pick `H6076 Floor Lamp` or `H6022 Table Lamp` to get their modes, or type your model number, for example `H6008`.
+
+   <img src="docs/screenshots/setup-model.png" alt="The setup form with the model list open" width="500">
+
 3. **Did the lamp blink?** Home Assistant turns the lamp off and back on to show it can reach it.
    - *Yes, add the lamp*: you're done.
    - *Blink again*: if you weren't looking.
    - *No, change the address*: go back and check the IP address and LAN Control.
 
    If the lamp doesn't answer, you get *The lamp didn't answer*: check LAN Control and the address. *Port 4002 is already in use* means Govee lights local (or something else) still holds the port.
+
+   <img src="docs/screenshots/setup-port-in-use.png" alt="The port 4002 in use error on the setup form" width="500">
 4. With a preset model, open the new **Music mode** entity, play some music and pick a mode. With any other model, continue in the lab below.
 
-Add each lamp as its own entry.
+Last, Home Assistant asks for the device name and area:
+
+<img src="docs/screenshots/setup-name-area.png" alt="Naming the device and picking an area" width="500">
+
+Add each lamp as its own entry. They all show up under the integration:
+
+<img src="docs/screenshots/integration.png" alt="The Govee LAN Music integration page with one lamp" width="800">
 
 The IP address can be changed later through ⋮ → **Reconfigure** on the integration entry.
 
