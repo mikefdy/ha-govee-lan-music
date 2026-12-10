@@ -17,7 +17,7 @@ async def test_music_when_loud(hass, sent):
     target.mkdir(parents=True, exist_ok=True)
     shutil.copy(BLUEPRINT, target)
     await setup_entry(hass)
-    hass.states.async_set("media_player.zentral", "paused", {"volume_level": 0.6})
+    hass.states.async_set("media_player.living_room", "paused", {"volume_level": 0.6})
 
     assert await async_setup_component(
         hass,
@@ -27,7 +27,7 @@ async def test_music_when_loud(hass, sent):
                 "use_blueprint": {
                     "path": "govee_lan_music/music_when_loud.yaml",
                     "input": {
-                        "player": "media_player.zentral",
+                        "player": "media_player.living_room",
                         "volume": 50,
                         "lamp": LAMP,
                         "mode": "Lava lamp",
@@ -39,15 +39,15 @@ async def test_music_when_loud(hass, sent):
     )
     await hass.async_block_till_done()
 
-    hass.states.async_set("media_player.zentral", "playing", {"volume_level": 0.4})
+    hass.states.async_set("media_player.living_room", "playing", {"volume_level": 0.4})
     await hass.async_block_till_done()
     assert hass.states.get(LAMP).state == "Off"
 
-    hass.states.async_set("media_player.zentral", "playing", {"volume_level": 0.6})
+    hass.states.async_set("media_player.living_room", "playing", {"volume_level": 0.6})
     await hass.async_block_till_done()
     assert hass.states.get(LAMP).state == "Lava lamp"
 
-    hass.states.async_set("media_player.zentral", "paused", {"volume_level": 0.6})
+    hass.states.async_set("media_player.living_room", "paused", {"volume_level": 0.6})
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=2))
     await hass.async_block_till_done()
