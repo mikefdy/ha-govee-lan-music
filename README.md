@@ -188,3 +188,11 @@ The tests cover the frame encoding (checked against the frames that drive the au
 ## License
 
 MIT
+
+## Disclaimer
+
+This is an independent community project. It is not affiliated with, endorsed by, or supported by Govee. "Govee" and the lamp model names are trademarks of their respective owners and are used here only to describe which devices the integration works with.
+
+The music-mode codes were worked out for interoperability, by observing and testing the author's own lamps. They may stop working with a firmware update.
+
+The software is provided as is, without warranty of any kind. See [LICENSE](LICENSE).
