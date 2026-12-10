@@ -88,7 +88,9 @@ The IP address can be changed later through ⋮ → **Reconfigure** on the integ
 
 ## The Music mode lab
 
-Open it with **Settings → Devices & services → Govee LAN Music → (your lamp) → Configure**. Changes are kept in memory until you choose **Save and close**. Then the lamp reloads and the new modes show up in its Music mode list.
+Open it with **Settings → Devices & services → Govee LAN Music**, then the gear icon next to the lamp you want to change. Each lamp has its own gear and its own modes. Changes are kept in memory until you choose **Save and close**. Then the lamp reloads and the new modes show up in its Music mode list.
+
+<img src="docs/screenshots/lab.png" alt="The Music mode lab menu, opened from the gear icon next to a lamp" width="800">
 
 ### Test a code
 
@@ -122,6 +124,8 @@ Sweeping is how the H6022's modes were found. It needs no capture at all, so sta
    - Nothing happens, or it's not worth keeping: leave the name empty and choose **Next value**.
    - Not sure: **Send this value again**.
    - **Stop and go back to the menu** ends the sweep early. Named values are kept.
+
+   <img src="docs/screenshots/discover-step.png" alt="One sweep step with the frames that were sent and a name field" width="500">
 4. **Save and close.**
 
 Example: on the H6022, `03` is a bright flash on the beat, `04` an ambient glow, `05` a red gradient flashing on the beat and `06` a lava lamp. `02` flashes red but wasn't kept. The Govee app shows 8 modes, so the others likely need different values or setup frames. Sweep further and share what you find.
