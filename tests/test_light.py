@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from custom_components.govee_lan_music.const import DOMAIN
 
 from .conftest import push
-from .test_flows import HOST, setup_entry
+from .test_flows import HOST, cmds, setup_entry
 
 LIGHT = "light.table_lamp"
 MODE = "select.table_lamp_music_mode"
@@ -33,7 +33,7 @@ async def test_light_capabilities(hass, sent):
     assert state.attributes["supported_features"] == LightEntityFeature.EFFECT
     assert state.attributes["min_color_temp_kelvin"] == 2000
     assert state.attributes["max_color_temp_kelvin"] == 9000
-    assert state.attributes["effect_list"][:3] == ["none", "sunrise", "sunset"]
+    assert state.attributes["effect_list"][:3] == ["none", "rainbow", "forest"]
 
 
 async def test_light_commands(hass, sent):
@@ -57,9 +57,9 @@ async def test_light_commands(hass, sent):
     assert hass.states.get(LIGHT).attributes["color_mode"] == ColorMode.COLOR_TEMP
 
     sent.clear()
-    await light(hass, "turn_on", effect="sunset")
-    assert sent == [(HOST, "ptReal", {"command": ["MwUEAQAAAAAAAAAAAAAAAAAAADM="]})]
-    assert hass.states.get(LIGHT).attributes["effect"] == "sunset"
+    await light(hass, "turn_on", effect="forest")
+    assert sent == [(HOST, "ptReal", {"command": cmds("33 05 04 2c")})]
+    assert hass.states.get(LIGHT).attributes["effect"] == "forest"
 
     sent.clear()
     await light(hass, "turn_on", effect="none")
@@ -116,9 +116,9 @@ async def test_light_colour_ends_music_mode(hass, sent):
     assert hass.states.get(MODE).state == "Off"
 
     await select(hass, "Lava lamp")
-    await light(hass, "turn_on", effect="movie")
+    await light(hass, "turn_on", effect="ocean")
     assert hass.states.get(MODE).state == "Off"
-    assert hass.states.get(LIGHT).attributes["effect"] == "movie"
+    assert hass.states.get(LIGHT).attributes["effect"] == "ocean"
 
     sent.clear()
     await select(hass, "Off")

@@ -1,5 +1,4 @@
 from govee_local_api import GoveeLightFeatures
-from govee_local_api.message import ColorMessage
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
@@ -31,8 +30,6 @@ async def async_setup_entry(
 class GoveeLight(GoveeMusicEntity, LightEntity):
     _attr_assumed_state = False
     _attr_name = None
-    _attr_min_color_temp_kelvin = ColorMessage.TEMPERATURE_MIN_KELVIN
-    _attr_max_color_temp_kelvin = ColorMessage.TEMPERATURE_MAX_KELVIN
 
     def __init__(self, entry):
         super().__init__(entry, "light")
@@ -43,6 +40,8 @@ class GoveeLight(GoveeMusicEntity, LightEntity):
             modes.add(ColorMode.RGB)
         if GoveeLightFeatures.COLOR_KELVIN_TEMPERATURE & caps.features:
             modes.add(ColorMode.COLOR_TEMP)
+            self._attr_min_color_temp_kelvin = self._lamp.temperature_range.min_kelvin
+            self._attr_max_color_temp_kelvin = self._lamp.temperature_range.max_kelvin
         if GoveeLightFeatures.BRIGHTNESS & caps.features:
             modes.add(ColorMode.BRIGHTNESS)
         if GoveeLightFeatures.SCENES & caps.features and caps.scenes:

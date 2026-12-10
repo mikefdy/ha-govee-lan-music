@@ -5,7 +5,7 @@ Everything the integration does is available to automations:
 | To do this | Use | Example |
 |---|---|---|
 | Light on, colour, kelvin, brightness | `light.turn_on` | `color_temp_kelvin: 2700`, `brightness_pct: 60`, `rgb_color: [255, 80, 0]` |
-| Start a scene | `light.turn_on` with `effect` | `effect: Sunrise` (pick from the lamp's Effect list) |
+| Start a scene | `light.turn_on` with `effect` | `effect: rainbow` (pick from the lamp's Effect list) |
 | Start a music mode | `select.select_option` | `option: Mode 8` |
 | Leave music mode | `select.select_option` | `option: "Off"` goes back to the colour the lamp had before |
 | Change mic sensitivity | `number.set_value` | `value: 60` |
@@ -91,10 +91,9 @@ actions:
     data:
       color_temp_kelvin: 2700
       brightness_pct: 50
-      transition: 5
 ```
 
-In the UI, that's: trigger **Sun** → **Sunset**, action **Light: Turn on** → **Floor Lamp** → tick **Color temperature** (2700 K), **Brightness** (50 %) and **Transition** (5 s).
+In the UI, that's: trigger **Sun** → **Sunset**, action **Light: Turn on** → **Floor Lamp** → tick **Color temperature** (2700 K) and **Brightness** (50 %).
 
 ## Example: a scene on a button press
 
@@ -105,7 +104,7 @@ action: light.turn_on
 target:
   entity_id: light.floor_lamp
 data:
-  effect: Sunrise
+  effect: rainbow
 ```
 
-The scene names come from the lamp's model. Open the lamp's dialog → **Effect** to see the exact names.
+The scenes come from the lamp's model. The Effect list in the UI shows them as `Rainbow`, `Night light` and so on. In YAML, use the lowercase name with underscores, for example `night_light`. Both preset lamps have `rainbow` and `night_light`.

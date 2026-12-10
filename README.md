@@ -1,14 +1,17 @@
 # Govee LAN Music
 
-Control the **music mode** of Govee lamps from Home Assistant: local only, no cloud key, no Bluetooth dongle.
+Control Govee lamps from Home Assistant over your LAN, including **music mode**: local only, no cloud key, no Bluetooth dongle.
 
-Home Assistant's built-in [Govee lights local](https://www.home-assistant.io/integrations/govee_light_local/) integration handles on/off, colour and scenes, but not music mode, where the lamp reacts to sound through its own microphone. This integration adds it. It also has a guided **Music mode lab** for finding the codes for lamps nobody has mapped yet, so you don't have to write any scripts.
+It replaces Home Assistant's built-in [Govee lights local](https://www.home-assistant.io/integrations/govee_light_local/) integration. You get the same on/off, brightness, colour, colour temperature and scenes, plus music mode, where the lamp reacts to sound through its own microphone. A guided **Music mode lab** helps you find the codes for lamps nobody has mapped yet, so you don't have to write any scripts.
+
+Built on [govee-local-api](https://github.com/Galorhallen/govee-local-api) by Galorhallen, the same library Govee lights local uses.
 
 Each lamp gets:
 
 | Entity | What it does |
 |---|---|
-| `select.<lamp>_music_mode` | `Off` plus every saved music mode. Picking a mode turns the lamp on and starts it. `Off` sets the lamp back to warm white (2000 K). |
+| `light.<lamp>` | On/off, brightness, RGB colour, colour temperature (2000–9000 K) and the lamp's built-in scenes as effects. |
+| `select.<lamp>_music_mode` | `Off` plus every saved music mode. Picking a mode turns the lamp on and starts it. `Off` puts back the colour and brightness from before the mode started. |
 | `number.<lamp>_music_sensitivity` | Microphone sensitivity, 0–99. Changing it resends the active mode. |
 
 ## Supported lamps
@@ -24,9 +27,13 @@ Any other Govee lamp with LAN Control can be added as well. You build its modes 
 
 ## Before you start
 
-1. **Turn on LAN Control.** In the Govee app, open the lamp → settings (gear icon) → **LAN Control** → on. Without this the lamp ignores everything sent to it.
-2. **Give the lamp a fixed IP address** with a DHCP reservation on your router. The integration talks to the lamp by IP address.
-3. Home Assistant must be able to reach the lamp on **UDP port 4003**. This is automatic on a flat home network. With VLANs, allow it from Home Assistant to the lamp.
+1. **Set the lamp up in the Govee app** and connect it to Wi-Fi. Once that's done it can move to an isolated network with no internet access.
+2. **Turn on LAN Control.** In the Govee app, open the lamp → settings (gear icon) → **LAN Control** → on. Without this the lamp ignores everything sent to it.
+3. **Find the lamp's IP address** on your router or with `nmap`, and give it a fixed address with a DHCP reservation.
+4. **Remove Govee lights local** if you use it. Both integrations need UDP port 4002, so this one won't start while Govee lights local is loaded.
+5. Home Assistant sends to the lamp on **UDP 4003** and the lamp replies on **UDP 4002**. This is automatic on a flat home network. With VLANs, allow both.
+
+Step by step, including firewall rules and how to find the IP address: [docs/lan-setup.md](docs/lan-setup.md).
 
 ## Install
 
@@ -38,7 +45,7 @@ Or, in HACS, go to ⋮ → **Custom repositories**, add `https://github.com/mike
 
 **Manual:** copy `custom_components/govee_lan_music` into your `/config/custom_components/` folder and restart.
 
-Requires Home Assistant 2026.10 or newer. There are no Python dependencies.
+Requires Home Assistant 2026.10 or newer. Home Assistant installs the one dependency, [govee-local-api](https://pypi.org/project/govee-local-api/), for you.
 
 ## Set up a lamp
 
@@ -46,14 +53,18 @@ Requires Home Assistant 2026.10 or newer. There are no Python dependencies.
 
 1. **Settings → Devices & services → Add integration → Govee LAN Music.**
 2. Fill in:
-   - **Name**: for example `Floor Lamp`. Entity IDs come from this name (`select.floor_lamp_music_mode`).
+   - **Name**: for example `Floor Lamp`. Entity IDs come from this name (`light.floor_lamp`, `select.floor_lamp_music_mode`).
    - **IP address**: the lamp's reserved address.
    - **Model**: pick `H6076 Floor Lamp` or `H6022 Table Lamp` to get their modes, or type your model number, for example `H6008`.
 3. **Did the lamp blink?** Home Assistant turns the lamp off and back on to show it can reach it.
    - *Yes, add the lamp*: you're done.
    - *Blink again*: if you weren't looking.
    - *No, change the address*: go back and check the IP address and LAN Control.
+
+   If the lamp doesn't answer, you get *The lamp didn't answer*: check LAN Control and the address. *Port 4002 is already in use* means Govee lights local (or something else) still holds the port.
 4. With a preset model, open the new **Music mode** entity, play some music and pick a mode. With any other model, continue in the lab below.
+
+Add each lamp as its own entry.
 
 The IP address can be changed later through ⋮ → **Reconfigure** on the integration entry.
 
@@ -103,26 +114,11 @@ Lists every mode with its frames and lets you tick the ones to delete. This also
 
 ### Dashboard
 
-```yaml
-type: tile
-entity: select.floor_lamp_music_mode
-features:
-  - type: select-options
-features_position: bottom
-```
-
-```yaml
-type: tile
-entity: number.floor_lamp_music_sensitivity
-features:
-  - type: numeric-input
-    style: slider
-features_position: bottom
-```
+A tile per lamp with brightness, colour temperature, scenes, music mode and sensitivity: [docs/dashboard.md](docs/dashboard.md).
 
 ### Automations
 
-It's a normal select, so any automation can use it:
+They're normal light, select and number entities, so any automation can use them:
 
 ```yaml
 action: select.select_option
@@ -131,6 +127,8 @@ target:
 data:
   option: Mode 8
 ```
+
+Worked examples you can build in the automation editor, including music mode while a speaker plays: [docs/automations.md](docs/automations.md).
 
 ### Blueprint: music mode when music is loud
 
@@ -160,12 +158,13 @@ Each command is 20 bytes, base64 encoded: 19 payload bytes (zero padded) plus an
 | `04` | Which music mode |
 | `63` | Sensitivity (99) |
 
-The integration only sends. It never listens on UDP 4002, so it works alongside the Govee lights local integration, which uses that port.
+Lamps reply and report their state on UDP 4002. The integration listens there through [govee-local-api](https://github.com/Galorhallen/govee-local-api), which also builds the plain commands. That's why it can't run next to Govee lights local.
 
 ## Limitations
 
-- **Assumed state.** Lamps don't report their music mode, so the select shows the last mode Home Assistant sent. If you change modes in the Govee app, Home Assistant won't know.
-- **`Off` means warm white at 2000 K**, not "lamp off". Turn the lamp off with its light entity.
+- **Assumed music mode.** Lamps report on/off, brightness and colour, but not their music mode, so the select shows the last mode Home Assistant sent. If you change modes in the Govee app, Home Assistant won't know.
+- **`Off` ends music mode**, it doesn't turn the lamp off. It puts back the previous colour and brightness, or warm white at 2000 K if there's nothing to go back to. Turn the lamp off with its light entity.
+- **Replaces Govee lights local.** The two can't run at the same time.
 - **Mode names are yours.** The H6076's names follow the Govee app's order (`Mode 1` = the first mode in the app). Remove a mode and re-add it under a new name to rename it.
 - **Some lamps encrypt Bluetooth.** The H6022 does, so its codes can't be read from a capture. Sweeping is the only option there.
 
@@ -183,11 +182,18 @@ pytest
 
 The icons in `custom_components/govee_lan_music/brand/` are generated by `scripts/brand.py` (needs Pillow). Edit the script and rerun it rather than editing the PNGs.
 
+The scene names in `translations/en.json` are generated from govee-local-api's scene list with `python -m scripts.effects`. Rerun it after bumping the library.
+
 The tests cover the frame encoding (checked against the frames that drive the author's lamps), the setup and lab flows, the entities and the blueprint.
+
+## Credits
+
+- [govee-local-api](https://github.com/Galorhallen/govee-local-api) by Galorhallen (Apache-2.0) handles discovery, state and the LAN commands. This integration adds music mode and the lab on top.
+- Home Assistant's [Govee lights local](https://www.home-assistant.io/integrations/govee_light_local/) integration, which this one is modelled on.
 
 ## License
 
-MIT
+MIT. govee-local-api is installed as a dependency under its own Apache-2.0 license.
 
 ## Disclaimer
 

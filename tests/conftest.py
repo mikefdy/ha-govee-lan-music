@@ -1,6 +1,5 @@
 import json
-from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from govee_local_api import GoveeController
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from custom_components.govee_lan_music.const import DOMAIN
 
 LAMPS = {"10.0.0.40": "H6022", "10.0.0.41": "H6076"}
+TRANSPORTS = {}
 
 
 @pytest.fixture(autouse=True)
@@ -20,18 +20,21 @@ class Sent(list):
 
 
 class Transport:
-    def __init__(self, controller, sent):
-        self.controller = controller
+    def __init__(self, protocol, sent):
+        self.protocol = protocol
+        self.controller = protocol.controller
         self.sent = sent
         self.closed = False
-        self.protocol = SimpleNamespace(transport=self, listening_address="0.0.0.0")
+
+    def get_extra_info(self, name):
+        return MagicMock()
 
     def is_closing(self):
         return self.closed
 
     def close(self):
         self.closed = True
-        self.controller._loop.call_soon(self.controller._protocol_disconnected, self.protocol)
+        self.controller._loop.call_soon(self.protocol.connection_lost, None)
 
     def sendto(self, data, addr):
         msg = json.loads(data)["msg"]
@@ -49,28 +52,36 @@ class Transport:
 
 
 async def push(hass, host, **data):
-    await hass.data[DOMAIN].controller._transports[0].receive(host, "devStatus", data)
+    await TRANSPORTS[hass.data[DOMAIN].controller].receive(host, "devStatus", data)
     await hass.async_block_till_done()
 
 
 @pytest.fixture
-def sent():
+def sent(hass):
     messages = Sent()
     messages.starts = []
+    real_start = GoveeController.start
 
-    async def start(self, *, require_all=True):
-        self._closing = False
-        self._transports = [Transport(self, messages)]
-        self._protocols = [self._transports[0].protocol]
-        self._listening_addresses = ["0.0.0.0"]
-        self._networks = [None]
+    async def start(self, **kwargs):
         messages.starts.append(self)
+        await real_start(self, **kwargs)
+
+    async def endpoint(factory, **kwargs):
+        protocol = factory()
+        transport = TRANSPORTS[protocol.controller] = Transport(protocol, messages)
+        protocol.connection_made(transport)
+        return transport, protocol
 
     with (
         patch.object(GoveeController, "start", start),
+        patch.object(GoveeController, "_create_listening_socket", MagicMock()),
+        patch.object(hass.loop, "create_datagram_endpoint", endpoint),
         patch("custom_components.govee_lan_music.protocol.TURN_ON_DELAY", 0),
         patch("custom_components.govee_lan_music.protocol.BLINK_DELAY", 0),
         patch("custom_components.govee_lan_music.hub.POLL_INTERVAL", 0.01),
         patch("custom_components.govee_lan_music.hub.DISCOVERY_TIMEOUT", 0.1),
     ):
         yield messages
+        for controller in messages.starts:
+            controller.cleanup()
+    TRANSPORTS.clear()
