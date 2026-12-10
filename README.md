@@ -1,0 +1,190 @@
+# Govee LAN Music
+
+Control the **music mode** of Govee lamps from Home Assistant: local only, no cloud key, no Bluetooth dongle.
+
+Home Assistant's built-in [Govee lights local](https://www.home-assistant.io/integrations/govee_light_local/) integration handles on/off, colour and scenes, but not music mode, where the lamp reacts to sound through its own microphone. This integration adds it. It also has a guided **Music mode lab** for finding the codes for lamps nobody has mapped yet, so you don't have to write any scripts.
+
+Each lamp gets:
+
+| Entity | What it does |
+|---|---|
+| `select.<lamp>_music_mode` | `Off` plus every saved music mode. Picking a mode turns the lamp on and starts it. `Off` sets the lamp back to warm white (2000 K). |
+| `number.<lamp>_music_sensitivity` | Microphone sensitivity, 0–99. Changing it resends the active mode. |
+
+## Supported lamps
+
+These lamps come with ready-made modes:
+
+| Model | Lamp | Modes | Source |
+|---|---|---|---|
+| H6076 | Floor lamp | 10 (`Mode 1`–`Mode 10`, in the Govee app's order) | Captured from the Govee app over Bluetooth |
+| H6022 | Table lamp | 4 (`Flashing red`, `Low colours`, `Subtle red`, `Lava lamp`) | Found by sweeping, because the H6022 encrypts its Bluetooth traffic |
+
+Any other Govee lamp with LAN Control can be added as well. You build its modes in the [Music mode lab](#the-music-mode-lab). If you map a new model, please [share it](#contributing-a-model).
+
+## Before you start
+
+1. **Turn on LAN Control.** In the Govee app, open the lamp → settings (gear icon) → **LAN Control** → on. Without this the lamp ignores everything sent to it.
+2. **Give the lamp a fixed IP address** with a DHCP reservation on your router. The integration talks to the lamp by IP address.
+3. Home Assistant must be able to reach the lamp on **UDP port 4003**. This is automatic on a flat home network. With VLANs, allow it from Home Assistant to the lamp.
+
+## Install
+
+**HACS** (recommended):
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mikefdy&repository=ha-govee-lan-music&category=integration)
+
+Or, in HACS, go to ⋮ → **Custom repositories**, add `https://github.com/mikefdy/ha-govee-lan-music` as an **Integration**, install **Govee LAN Music** and restart Home Assistant.
+
+**Manual:** copy `custom_components/govee_lan_music` into your `/config/custom_components/` folder and restart.
+
+Requires Home Assistant 2026.10 or newer. There are no Python dependencies.
+
+## Set up a lamp
+
+[![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=govee_lan_music)
+
+1. **Settings → Devices & services → Add integration → Govee LAN Music.**
+2. Fill in:
+   - **Name**: for example `Floor Lamp`. Entity IDs come from this name (`select.floor_lamp_music_mode`).
+   - **IP address**: the lamp's reserved address.
+   - **Model**: pick `H6076 Floor Lamp` or `H6022 Table Lamp` to get their modes, or type your model number, for example `H6008`.
+3. **Did the lamp blink?** Home Assistant turns the lamp off and back on to show it can reach it.
+   - *Yes, add the lamp*: you're done.
+   - *Blink again*: if you weren't looking.
+   - *No, change the address*: go back and check the IP address and LAN Control.
+4. With a preset model, open the new **Music mode** entity, play some music and pick a mode. With any other model, continue in the lab below.
+
+The IP address can be changed later through ⋮ → **Reconfigure** on the integration entry.
+
+## The Music mode lab
+
+Open it with **Settings → Devices & services → Govee LAN Music → (your lamp) → Configure**. Changes are kept in memory until you choose **Save and close**. Then the lamp reloads and the new modes show up in its Music mode list.
+
+### Test a code
+
+Use this when you already have a code, for example from a capture (see [Finding codes](#finding-codes-for-a-new-lamp)) or from someone else.
+
+1. **Test a code.** Enter one frame per line, as hex bytes:
+   ```
+   33 05 0f 04 {s}
+   ```
+   - Each frame is up to 19 bytes. The integration pads it and adds the checksum byte.
+   - `{s}` is replaced by the sensitivity, `00`–`63` (0–99).
+   - Some modes need several frames. The H6076's colour modes use three: two `a3` colour frames, then the `33 05 0f` mode frame.
+2. Play some music and press **Submit**. The lamp turns on and gets the frames.
+3. **Did it work?** Choose *Save this mode* and give it a name. *Change the frames and try again* reopens the form with your frames filled in. *Back to the menu without saving* discards them.
+
+### Discover modes
+
+Sweeping is how the H6022's modes were found. It needs no capture at all, so start here for a new lamp.
+
+1. **Discover modes.** The frames are filled in with the music command family for your model, with `{m}` where the mode number goes. For example, the H6022:
+   ```
+   33 05 01 00
+   33 05 13 {m} {s}
+   ```
+   For models without a preset, the default is the H6076 family, `33 05 0f {m} {s}`. That's a sensible first try, but no guarantee.
+2. Set **Start** and **End** in hex. The default `00`–`10` covers the usual mode numbers. You can go up to `ff`.
+3. Play music near the lamp and press **Submit**. Each step sends one value:
+   - The lamp does something you like: type a name such as `Rainbow pulse` and choose **Next value**.
+   - Nothing happens, or it's not worth keeping: leave the name empty and choose **Next value**.
+   - Not sure: **Send this value again**.
+   - **Stop and go back to the menu** ends the sweep early. Named values are kept.
+4. **Save and close.**
+
+Example: sweeping the H6022 from `01` to `08` gave flashing red at `02`, low colours at `03`, a subtle red glow from below at `04` and a fast lava lamp at `05`. `01` and `06`–`08` did nothing. The Govee app shows 8 modes, so the other 4 likely need different values or setup frames. Sweep further and share what you find.
+
+### Remove modes
+
+Lists every mode with its frames and lets you tick the ones to delete. This also shows exactly what each mode sends.
+
+## Using it
+
+### Dashboard
+
+```yaml
+type: tile
+entity: select.floor_lamp_music_mode
+features:
+  - type: select-options
+features_position: bottom
+```
+
+```yaml
+type: tile
+entity: number.floor_lamp_music_sensitivity
+features:
+  - type: numeric-input
+    style: slider
+features_position: bottom
+```
+
+### Automations
+
+It's a normal select, so any automation can use it:
+
+```yaml
+action: select.select_option
+target:
+  entity_id: select.floor_lamp_music_mode
+data:
+  option: Mode 8
+```
+
+### Blueprint: music mode when music is loud
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmikefdy%2Fha-govee-lan-music%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fgovee_lan_music%2Fmusic_when_loud.yaml)
+
+When a media player is **playing above a volume** (default 50%), the lamp switches to the mode you choose. Optionally, it goes back to `Off` once the music has stopped for a minute. Create one automation per lamp, so each lamp can have its own mode.
+
+## Finding codes for a new lamp
+
+Try [Discover modes](#discover-modes) first. If the lamp doesn't respond to any family you sweep, capture what the Govee app sends over Bluetooth, then replay it with [Test a code](#test-a-code). The full walkthrough, for iPhone and Android, is in [docs/finding-codes.md](docs/finding-codes.md).
+
+## How it works
+
+Govee's LAN API takes JSON over UDP port 4003. Besides plain commands (`turn`, `colorwc`, `brightness`) it has `ptReal`, which passes raw Bluetooth frames through Wi-Fi to the lamp. Music mode only exists as such a frame:
+
+```json
+{"msg": {"cmd": "ptReal", "data": {"command": ["MwUPBGMAAAAAAAAAAAAAAAAAAF4="]}}}
+```
+
+Each command is 20 bytes, base64 encoded: 19 payload bytes (zero padded) plus an XOR of all 19 as the checksum. The example above is `33 05 0f 04 63`, the H6076's Mode 1 at full sensitivity.
+
+| Bytes | Meaning |
+|---|---|
+| `33` | Command |
+| `05` | Mode (also used for scenes, colour and others) |
+| `0f` / `13` | Music mode, H6076 / H6022 |
+| `04` | Which music mode |
+| `63` | Sensitivity (99) |
+
+The integration only sends. It never listens on UDP 4002, so it works alongside the Govee lights local integration, which uses that port.
+
+## Limitations
+
+- **Assumed state.** Lamps don't report their music mode, so the select shows the last mode Home Assistant sent. If you change modes in the Govee app, Home Assistant won't know.
+- **`Off` means warm white at 2000 K**, not "lamp off". Turn the lamp off with its light entity.
+- **Mode names are yours.** The H6076's names follow the Govee app's order (`Mode 1` = the first mode in the app). Remove a mode and re-add it under a new name to rename it.
+- **Some lamps encrypt Bluetooth.** The H6022 does, so its codes can't be read from a capture. Sweeping is the only option there.
+
+## Contributing a model
+
+Mapped a lamp? Open a pull request that adds it to [`presets.py`](custom_components/govee_lan_music/presets.py): the model number, a label, the sweep family and the modes. The **Remove modes** screen in the lab shows the frames for each mode, ready to copy. Mention how you found them (capture or sweep) and your firmware version, and add your model to [Supported lamps](#supported-lamps).
+
+## Development
+
+```bash
+python3.14 -m venv .venv && . .venv/bin/activate
+pip install pytest-homeassistant-custom-component
+pytest
+```
+
+The icons in `custom_components/govee_lan_music/brand/` are generated by `scripts/brand.py` (needs Pillow). Edit the script and rerun it rather than editing the PNGs.
+
+The tests cover the frame encoding (checked against the frames that drive the author's lamps), the setup and lab flows, the entities and the blueprint.
+
+## License
+
+MIT

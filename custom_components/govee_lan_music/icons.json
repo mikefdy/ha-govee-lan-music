@@ -1,0 +1,14 @@
+{
+  "entity": {
+    "select": {
+      "music_mode": {
+        "default": "mdi:music"
+      }
+    },
+    "number": {
+      "music_sensitivity": {
+        "default": "mdi:microphone"
+      }
+    }
+  }
+}

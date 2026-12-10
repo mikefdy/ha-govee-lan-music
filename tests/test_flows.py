@@ -1,0 +1,150 @@
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.govee_lan_music.const import DOMAIN
+from custom_components.govee_lan_music.presets import PRESETS
+from custom_components.govee_lan_music.protocol import frame
+
+HOST = "10.0.0.40"
+
+
+async def setup_entry(hass, model="H6022", modes=None):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Table Lamp",
+        data={"host": HOST, "model": model},
+        options={"modes": PRESETS[model]["modes"] if modes is None else modes},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_user_flow_blinks_and_creates_preset_entry(hass, sent):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Floor Lamp", "host": HOST, "model": "H6076"}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert sent == [(HOST, "turn", {"value": 0}), (HOST, "turn", {"value": 1})]
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "blink"})
+    assert result["type"] is FlowResultType.MENU
+    assert len(sent) == 4
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "create"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {"host": HOST, "model": "H6076"}
+    assert list(result["options"]["modes"]) == [f"Mode {n}" for n in range(1, 11)]
+
+    states = hass.states.get("select.floor_lamp_music_mode")
+    assert states.attributes["options"][0] == "Off"
+
+
+async def test_user_flow_custom_model_has_no_modes(hass, sent):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Strip", "host": HOST, "model": "H619A"}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "create"})
+    assert result["options"] == {"modes": {}}
+
+
+async def test_select_and_sensitivity_send_frames(hass, sent):
+    await setup_entry(hass)
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.table_lamp_music_mode", "option": "Lava lamp"}, blocking=True
+    )
+    assert sent[0] == (HOST, "turn", {"value": 1})
+    assert sent[1] == (HOST, "ptReal", {"command": [frame("33 05 01 00", 0), frame("33 05 13 05 63", 0)]})
+
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.table_lamp_music_sensitivity", "value": 10}, blocking=True
+    )
+    assert sent[3] == (HOST, "ptReal", {"command": [frame("33 05 01 00", 0), frame("33 05 13 05 0a", 0)]})
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.table_lamp_music_mode", "option": "Off"}, blocking=True
+    )
+    assert sent[4] == (HOST, "colorwc", {"color": {"r": 0, "g": 0, "b": 0}, "colorTemInKelvin": 2000})
+
+    sent.clear()
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.table_lamp_music_sensitivity", "value": 50}, blocking=True
+    )
+    assert sent == []
+
+
+async def test_options_test_code_and_save(hass, sent):
+    entry = await setup_entry(hass, modes={})
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "test"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"frames": "zz", "sensitivity": 99}
+    )
+    assert result["errors"] == {"frames": "invalid_frames"}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"frames": "33 05 01 00\n33 05 13 02 {s}", "sensitivity": 99}
+    )
+    assert result["step_id"] == "test_result"
+    assert sent[-1][1] == "ptReal"
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Off", "next": "save"})
+    assert result["errors"] == {"name": "name_taken"}
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Red", "next": "save"})
+    assert result["type"] is FlowResultType.MENU
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "save"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    assert entry.options["modes"] == {"Red": ["33 05 01 00", "33 05 13 02 {s}"]}
+    assert hass.states.get("select.table_lamp_music_mode").attributes["options"] == ["Off", "Red"]
+
+
+async def test_options_sweep_names_values(hass, sent):
+    entry = await setup_entry(hass, modes={})
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "sweep"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"frames": "33 05 13 02 {s}", "start": "01", "end": "03", "sensitivity": 99}
+    )
+    assert result["errors"] == {"frames": "invalid_sweep"}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"frames": "33 05 01 00\n33 05 13 {m} {s}", "start": "02", "end": "03", "sensitivity": 99},
+    )
+    assert result["step_id"] == "sweep_step"
+    assert sent[-1][2]["command"][1] == frame("33 05 13 02 63", 0)
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Flash", "next": "next"})
+    assert sent[-1][2]["command"][1] == frame("33 05 13 03 63", 0)
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next": "next"})
+    assert result["type"] is FlowResultType.MENU
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "remove"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"modes": []})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "save"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["modes"] == {"Flash": ["33 05 01 00", "33 05 13 02 {s}"]}
+
+
+async def test_reconfigure_changes_host(hass, sent):
+    entry = await setup_entry(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "10.0.0.41"})
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["host"] == "10.0.0.41"

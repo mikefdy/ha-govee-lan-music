@@ -1,0 +1,12 @@
+{
+  "domain": "govee_lan_music",
+  "name": "Govee LAN Music",
+  "codeowners": ["@mikefdy"],
+  "config_flow": true,
+  "documentation": "https://github.com/mikefdy/ha-govee-lan-music",
+  "integration_type": "device",
+  "iot_class": "assumed_state",
+  "issue_tracker": "https://github.com/mikefdy/ha-govee-lan-music/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,71 @@
+blueprint:
+  name: Govee music mode when music is loud
+  description: >-
+    Switches a Govee LAN Music lamp into a music mode while a media player plays above a volume,
+    and optionally back to Off once it has stopped for a minute.
+  domain: automation
+  source_url: https://github.com/mikefdy/ha-govee-lan-music/blob/main/blueprints/automation/govee_lan_music/music_when_loud.yaml
+  input:
+    player:
+      name: Media player
+      selector:
+        entity:
+          filter:
+            domain: media_player
+    volume:
+      name: Volume above
+      default: 50
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    lamp:
+      name: Lamp music mode
+      description: The lamp's Music mode entity.
+      selector:
+        entity:
+          filter:
+            integration: govee_lan_music
+            domain: select
+    mode:
+      name: Mode
+      description: Exactly as it appears in the lamp's Music mode list, for example Mode 8.
+      selector:
+        text:
+    off_when_stopped:
+      name: Back to Off when the music stops
+      default: false
+      selector:
+        boolean:
+
+trigger_variables:
+  player: !input player
+  volume: !input volume
+
+variables:
+  lamp: !input lamp
+  mode: !input mode
+  off_when_stopped: !input off_when_stopped
+
+triggers:
+  - trigger: template
+    value_template: "{{ is_state(player, 'playing') and state_attr(player, 'volume_level') | float(0) * 100 > volume }}"
+    id: loud
+  - trigger: template
+    value_template: "{{ not is_state(player, 'playing') }}"
+    for: "00:01:00"
+    id: stopped
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.id == 'loud' or (off_when_stopped and not is_state(lamp, 'Off')) }}"
+
+actions:
+  - action: select.select_option
+    target:
+      entity_id: "{{ lamp }}"
+    data:
+      option: "{{ mode if trigger.id == 'loud' else 'Off' }}"
+
+mode: queued

@@ -1,0 +1,138 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Govee lamp",
+        "description": "Before you start:\n1. In the Govee app, open the lamp's settings and turn on **LAN Control**.\n2. Give the lamp a fixed IP address on your router.\n\nPick your model to get its music modes ready-made, or type a different model to discover your own afterwards.",
+        "data": {
+          "name": "Name",
+          "host": "IP address",
+          "model": "Model"
+        },
+        "data_description": {
+          "name": "Shown on the device and its entities, for example Floor Lamp.",
+          "host": "The lamp's IP address on your network, for example 192.168.1.40.",
+          "model": "The model number from the box or the Govee app, for example H6076."
+        }
+      },
+      "blink": {
+        "title": "Did the lamp blink?",
+        "description": "Home Assistant just turned {host} off and back on over LAN.\n\nIf nothing happened, check that LAN Control is on in the Govee app and that the address is right.",
+        "menu_options": {
+          "create": "Yes, add the lamp",
+          "blink": "Blink again",
+          "user": "No, change the address"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the IP address",
+        "data": {
+          "host": "IP address"
+        }
+      }
+    },
+    "error": {
+      "cannot_send": "Couldn't send to that address. Check the IP address."
+    },
+    "abort": {
+      "already_configured": "This lamp is already set up.",
+      "reconfigure_successful": "Address updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Music mode lab",
+        "description": "{count} modes: {modes}.\n\n- **Test a code**: send frames you captured and keep them if the lamp reacts.\n- **Discover modes**: step through a code family one value at a time and name the ones that work.\n- **Remove modes**: delete modes you don't want.\n\nNothing is saved until you choose **Save and close**.",
+        "menu_options": {
+          "test": "Test a code",
+          "sweep": "Discover modes",
+          "remove": "Remove modes",
+          "save": "Save and close"
+        }
+      },
+      "test": {
+        "title": "Test a code",
+        "description": "Turn some music on near the lamp, then send. The lamp is switched on first.",
+        "data": {
+          "frames": "Frames",
+          "sensitivity": "Sensitivity"
+        },
+        "data_description": {
+          "frames": "One frame per line, as hex bytes, up to 19 bytes each. The checksum is added for you. `{s}` is replaced by the sensitivity. Example: `33 05 0f 04 {s}`.",
+          "sensitivity": "0 to 99, sent as one byte (`00` to `63`) wherever `{s}` appears."
+        }
+      },
+      "test_result": {
+        "title": "Did it work?",
+        "description": "Sent:\n{frames}\n\nIf the lamp went into a music mode, name it and save it.",
+        "data": {
+          "name": "Mode name",
+          "next": "Next"
+        }
+      },
+      "sweep": {
+        "title": "Discover modes",
+        "description": "Sends the frames once for each value from start to end, replacing `{m}` with that value. You watch the lamp and name the values that do something.\n\nThe defaults are the music command family for this model. Play some music near the lamp before you start.",
+        "data": {
+          "frames": "Frames",
+          "start": "Start (hex)",
+          "end": "End (hex)",
+          "sensitivity": "Sensitivity"
+        },
+        "data_description": {
+          "frames": "One frame per line, up to 19 bytes each. At least one frame must contain `{m}`.",
+          "start": "First value, for example `00`.",
+          "end": "Last value, up to `ff`."
+        }
+      },
+      "sweep_step": {
+        "title": "Value {value} of {end}",
+        "description": "Sent:\n{frames}\n\nWatch the lamp for a few seconds. If it's a music mode you like, give it a name, otherwise leave the name empty.",
+        "data": {
+          "name": "Mode name",
+          "next": "Next"
+        }
+      },
+      "remove": {
+        "title": "Remove modes",
+        "description": "{modes}",
+        "data": {
+          "modes": "Modes to remove"
+        }
+      }
+    },
+    "error": {
+      "cannot_send": "Couldn't send to the lamp.",
+      "invalid_frames": "Each line must be hex bytes, up to 19 bytes, with only `{s}` as a placeholder.",
+      "invalid_sweep": "Each line must be hex bytes, up to 19 bytes, and at least one must contain `{m}`.",
+      "invalid_range": "Start and end must be hex values from 00 to ff, with start at or below end.",
+      "name_required": "Give the mode a name to save it.",
+      "name_taken": "That name is already used."
+    }
+  },
+  "selector": {
+    "next": {
+      "options": {
+        "save": "Save this mode",
+        "edit": "Change the frames and try again",
+        "menu": "Back to the menu without saving",
+        "next": "Next value",
+        "repeat": "Send this value again",
+        "stop": "Stop and go back to the menu"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "music_mode": {
+        "name": "Music mode"
+      }
+    },
+    "number": {
+      "music_sensitivity": {
+        "name": "Music sensitivity"
+      }
+    }
+  }
+}
