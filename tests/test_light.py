@@ -94,8 +94,8 @@ async def test_off_restores_light(hass, sent):
     await setup_entry(hass)
     await push(hass, HOST, onOff=1, brightness=40, color={"r": 10, "g": 20, "b": 30}, colorTemInKelvin=0)
 
-    await select(hass, "Lava lamp")
-    await select(hass, "Subtle red")
+    await select(hass, "Ambient · Lava lamp")
+    await select(hass, "Ambient · Glow")
     sent.clear()
     await select(hass, "Off")
     assert sent == [
@@ -111,11 +111,11 @@ async def test_off_restores_light(hass, sent):
 
 async def test_light_colour_ends_music_mode(hass, sent):
     await setup_entry(hass)
-    await select(hass, "Lava lamp")
+    await select(hass, "Ambient · Lava lamp")
     await light(hass, "turn_on", color_temp_kelvin=2700)
     assert hass.states.get(MODE).state == "Off"
 
-    await select(hass, "Lava lamp")
+    await select(hass, "Ambient · Lava lamp")
     await light(hass, "turn_on", effect="ocean")
     assert hass.states.get(MODE).state == "Off"
     assert hass.states.get(LIGHT).attributes["effect"] == "ocean"
@@ -133,7 +133,7 @@ async def test_controller_shared_across_entries(hass, sent):
     assert hass.states.get("light.floor_lamp").state == "off"
     assert table.runtime_data.lamp.controller is floor.runtime_data.lamp.controller
 
-    await select(hass, "Mode 1", "select.floor_lamp_music_mode")
+    await select(hass, "On beat · Flashing bright", "select.floor_lamp_music_mode")
     assert sent[-1][0] == "10.0.0.41"
 
     await hass.config_entries.async_unload(table.entry_id)

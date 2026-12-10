@@ -48,7 +48,7 @@ async def test_user_flow_blinks_and_creates_preset_entry(hass, sent):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "create"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {"host": HOST, "model": "H6076"}
-    assert list(result["options"]["modes"]) == [f"Mode {n}" for n in range(1, 11)]
+    assert list(result["options"]["modes"]) == list(PRESETS["H6076"]["modes"])
 
     states = hass.states.get("select.floor_lamp_music_mode")
     assert states.attributes["options"][0] == "Off"
@@ -104,15 +104,15 @@ async def test_select_and_sensitivity_send_frames(hass, sent):
     await setup_entry(hass)
 
     await hass.services.async_call(
-        "select", "select_option", {"entity_id": "select.table_lamp_music_mode", "option": "Lava lamp"}, blocking=True
+        "select", "select_option", {"entity_id": "select.table_lamp_music_mode", "option": "Ambient · Lava lamp"}, blocking=True
     )
     assert sent[0] == (HOST, "turn", {"value": 1})
-    assert sent[1] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 05 63")})
+    assert sent[1] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 06 63")})
 
     await hass.services.async_call(
         "number", "set_value", {"entity_id": "number.table_lamp_music_sensitivity", "value": 10}, blocking=True
     )
-    assert sent[3] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 05 0a")})
+    assert sent[3] == (HOST, "ptReal", {"command": cmds("33 05 01 00", "33 05 13 06 0a")})
 
     await hass.services.async_call(
         "select", "select_option", {"entity_id": "select.table_lamp_music_mode", "option": "Off"}, blocking=True

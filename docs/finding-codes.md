@@ -30,7 +30,7 @@ Look for **ATT Write Command** packets (opcode `0x52`) to the lamp. In Wireshark
 Music frames start with `33 05`. Here is what the H6076 sent for its first modes:
 
 ```
-33 05 0f 04 63 00 00 ... 00 5e   ← Mode 1
+33 05 0f 04 63 00 00 ... 00 5e   ← On beat · Flashing bright
 33 05 0f 02 63 00 00 ... 00 58   ← Mode 2
 ```
 
@@ -38,7 +38,7 @@ Music frames start with `33 05`. Here is what the H6076 sent for its first modes
 - Trailing zeros are optional.
 - Some modes send a few `a3` frames first (colour setup), then the `33 05` frame. Keep all of them, in order, one per line.
 
-So H6076 Mode 1 goes into **Test a code** as:
+So the H6076's On beat · Flashing bright goes into **Test a code** as:
 
 ```
 33 05 0f 04 {s}

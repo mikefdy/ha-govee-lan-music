@@ -30,7 +30,7 @@ async def test_music_when_loud(hass, sent):
                         "player": "media_player.living_room",
                         "volume": 50,
                         "lamp": LAMP,
-                        "mode": "Lava lamp",
+                        "mode": "Ambient · Lava lamp",
                         "off_when_stopped": True,
                     },
                 }
@@ -45,7 +45,7 @@ async def test_music_when_loud(hass, sent):
 
     hass.states.async_set("media_player.living_room", "playing", {"volume_level": 0.6})
     await hass.async_block_till_done()
-    assert hass.states.get(LAMP).state == "Lava lamp"
+    assert hass.states.get(LAMP).state == "Ambient · Lava lamp"
 
     hass.states.async_set("media_player.living_room", "paused", {"volume_level": 0.6})
     await hass.async_block_till_done()

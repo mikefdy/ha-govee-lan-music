@@ -22,8 +22,10 @@ These lamps come with ready-made modes:
 
 | Model | Lamp | Modes | Source |
 |---|---|---|---|
-| H6076 | Floor lamp | 10 (`Mode 1`–`Mode 10`, in the Govee app's order) | Captured from the Govee app over Bluetooth |
-| H6022 | Table lamp | 4 (`Flashing red`, `Low colours`, `Subtle red`, `Lava lamp`) | Found by sweeping, because the H6022 encrypts its Bluetooth traffic |
+| H6076 | Floor lamp | 12 (`Loudness · Match`, `On beat · Fluent`, `On beat · Flashing bright`, `On beat · Moving`, `Rainbow · Loading`, plus `Mode 4`–`Mode 10`, not named yet) | Captured from the Govee app over Bluetooth, named with Test a code |
+| H6022 | Table lamp | 4 (`On beat · Flashing bright`, `On beat · Red gradient`, `Ambient · Glow`, `Ambient · Lava lamp`) | Found by sweeping and testing, because the H6022 encrypts its Bluetooth traffic |
+
+Mode names follow one pattern, `<Style> · <Effect>`: *On beat* modes pulse with the beat, *Ambient* modes move slowly with the music, *Loudness* follows the volume. Please use the same pattern when you share a model.
 
 Any other Govee lamp with LAN Control can be added as well. You build its modes in the [Music mode lab](#the-music-mode-lab). If you map a new model, please [share it](#contributing-a-model).
 
@@ -122,7 +124,7 @@ Sweeping is how the H6022's modes were found. It needs no capture at all, so sta
    - **Stop and go back to the menu** ends the sweep early. Named values are kept.
 4. **Save and close.**
 
-Example: sweeping the H6022 from `01` to `08` gave flashing red at `02`, low colours at `03`, a subtle red glow from below at `04` and a fast lava lamp at `05`. `01` and `06`–`08` did nothing. The Govee app shows 8 modes, so the other 4 likely need different values or setup frames. Sweep further and share what you find.
+Example: on the H6022, `03` is a bright flash on the beat, `04` an ambient glow, `05` a red gradient flashing on the beat and `06` a lava lamp. `02` flashes red but wasn't kept. The Govee app shows 8 modes, so the others likely need different values or setup frames. Sweep further and share what you find.
 
 ### Remove modes
 
@@ -166,7 +168,7 @@ Govee's LAN API takes JSON over UDP port 4003. Besides plain commands (`turn`, `
 {"msg": {"cmd": "ptReal", "data": {"command": ["MwUPBGMAAAAAAAAAAAAAAAAAAF4="]}}}
 ```
 
-Each command is 20 bytes, base64 encoded: 19 payload bytes (zero padded) plus an XOR of all 19 as the checksum. The example above is `33 05 0f 04 63`, the H6076's Mode 1 at full sensitivity.
+Each command is 20 bytes, base64 encoded: 19 payload bytes (zero padded) plus an XOR of all 19 as the checksum. The example above is `33 05 0f 04 63`, the H6076's `On beat · Flashing bright` at full sensitivity.
 
 | Bytes | Meaning |
 |---|---|
@@ -183,7 +185,7 @@ Lamps reply and report their state on UDP 4002. The integration listens there th
 - **Assumed music mode.** Lamps report on/off, brightness and colour, but not their music mode, so the select shows the last mode Home Assistant sent. If you change modes in the Govee app, Home Assistant won't know.
 - **`Off` ends music mode**, it doesn't turn the lamp off. It puts back the previous colour and brightness, or warm white at 2000 K if there's nothing to go back to. Turn the lamp off with its light entity.
 - **Replaces Govee lights local.** The two can't run at the same time.
-- **Mode names are yours.** The H6076's names follow the Govee app's order (`Mode 1` = the first mode in the app). Remove a mode and re-add it under a new name to rename it.
+- **Mode names are yours.** Presets are copied into a lamp when you add it, so later preset changes don't touch lamps you already set up. Remove a mode and re-add it under a new name to rename it.
 - **Some lamps encrypt Bluetooth.** The H6022 does, so its codes can't be read from a capture. Sweeping is the only option there.
 
 ## Contributing a model
